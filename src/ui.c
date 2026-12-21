@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <ncurses.h>
 
 #include "ui.h"
@@ -9,7 +10,7 @@ WINDOW *win_playlist;
 WINDOW *win_nowPlaying;
 WINDOW *win_controls;
 
-void initCurses() {
+void initCurses(void) {
 	initscr();
 	raw();
 	keypad(stdscr, TRUE);
@@ -24,16 +25,14 @@ void initCurses() {
 		init_pair(4, COLOR_WHITE, COLOR_BLACK);
 		init_pair(5, COLOR_MAGENTA, COLOR_BLACK);
 	}
-	//getch();
-	endwin();
 }
 
-void drawUi() {
+void drawUi(void) {
 	int rows, cols;
 	getmaxyx(stdscr, rows, cols);
 
 	int dirWidth = cols / 3;
-	int playlistWidth = dirWidth - cols;
+	int playlistWidth = cols - dirWidth;
 	int contentRows = rows - 6;
 
 	win_header = newwin(2, cols, 0, 0);
@@ -43,27 +42,103 @@ void drawUi() {
 	win_controls = newwin(2, cols, rows - 2, 0);
 }
 
-void drawHeader() {
+void destroyUi(void) {
+	delwin(win_header);
+	delwin(win_dir);
+	delwin(win_playlist);
+	delwin(win_nowPlaying);
+	delwin(win_controls);
+}
+
+void drawHeader(int volume) {
+	werase(win_header);
+	int cols = getmaxx(win_header);
+
 	wbkgd(win_header, COLOR_PAIR(1));
 	wattron(win_header, A_BOLD | COLOR_PAIR(1));
-	mvwprintw(win_header, 0, 2, " My Music Player");
-	mvwprintw(win_header, 0, COLS - 12, "[Vol: 80%]");
-	wattroff(win_header, A_BOLD);
+	mvwprintw(win_header, 0, 2, "My Music Player");
+
+	char volStr[32];
+	if (volume >= 0) {
+		snprintf(volStr, sizeof(volStr), "[Vol: %d%%]", volume);
+	} else {
+		snprintf(volStr, sizeof(volStr), "[Vol: --]");
+	}
+	mvwprintw(win_header, 0, cols - (int)strlen(volStr) - 2, "%s", volStr);
+	wattroff(win_header, A_BOLD | COLOR_PAIR(1));
 	wrefresh(win_header);
 }
 
-void drawProgressBar() {
+void drawDir(const MusicList *list, int selected, int scroll) {
+	werase(win_dir);
+	box(win_dir, 0, 0);
+	mvwprintw(win_dir, 0, 2, " Files ");
 
+	int rows = getmaxy(win_dir) - 2;
+	int cols = getmaxx(win_dir) - 4;
+
+	if (list->count == 0) {
+		mvwprintw(win_dir, 1, 2, "(no mp3 files found)");
+	}
+
+	for (int i = 0; i < rows && (scroll + i) < list->count; i++) {
+		int idx = scroll + i;
+		if (idx == selected) {
+			wattron(win_dir, A_REVERSE);
+		}
+		mvwprintw(win_dir, i + 1, 2, "%-*.*s", cols, cols, list->names[idx]);
+		if (idx == selected) {
+			wattroff(win_dir, A_REVERSE);
+		}
+	}
+	wrefresh(win_dir);
 }
 
-void drawPlaylist() {
+void drawPlaylist(const char *dirPath, int shuffle) {
+	werase(win_playlist);
+	box(win_playlist, 0, 0);
+	mvwprintw(win_playlist, 0, 2, " Info ");
 
+	mvwprintw(win_playlist, 1, 2, "Directory: %s", dirPath);
+	mvwprintw(win_playlist, 2, 2, "Shuffle: %s", shuffle ? "ON" : "OFF");
+	wrefresh(win_playlist);
 }
 
-void drawDir() {
+void drawNowPlaying(const char *name, PlayerState state, double progress) {
+	werase(win_nowPlaying);
+	int cols = getmaxx(win_nowPlaying);
 
+	const char *stateStr = "Stopped";
+	if (state == PLAYER_PLAYING) stateStr = "Playing";
+	else if (state == PLAYER_PAUSED) stateStr = "Paused";
+
+	mvwprintw(win_nowPlaying, 0, 1, "Now Playing: %s  [%s]",
+	          (name && name[0]) ? name : "(none)", stateStr);
+
+	int barWidth = cols - 4;
+	if (barWidth > 0) {
+		int filled = (int)(progress * barWidth);
+		if (filled > barWidth) filled = barWidth;
+		if (filled < 0) filled = 0;
+
+		mvwaddch(win_nowPlaying, 1, 1, '[');
+		for (int i = 0; i < barWidth; i++) {
+			mvwaddch(win_nowPlaying, 1, 2 + i, i < filled ? '=' : ' ');
+		}
+		mvwaddch(win_nowPlaying, 1, 2 + barWidth, ']');
+	}
+	wrefresh(win_nowPlaying);
 }
 
-void drawControls() {
+int dirVisibleRows(void) {
+	return getmaxy(win_dir) - 2;
+}
 
+void drawControls(void) {
+	werase(win_controls);
+	mvwprintw(win_controls, 0, 1,
+	          "Up/Down: Select  Enter: Play  Space: Pause  n: Next  s: Shuffle");
+	mvwprintw(win_controls, 1, 1,
+	          "+/-: Volume  q: Quit");
+	wrefresh(win_controls);
 }
