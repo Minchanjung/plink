@@ -19,11 +19,15 @@ void initCurses(void) {
 
 	if (has_colors()) {
 		start_color();
-		init_pair(1, COLOR_CYAN, COLOR_BLACK);
-		init_pair(2, COLOR_GREEN, COLOR_BLACK);
-		init_pair(3, COLOR_YELLOW, COLOR_BLACK);
-		init_pair(4, COLOR_WHITE, COLOR_BLACK);
-		init_pair(5, COLOR_MAGENTA, COLOR_BLACK);
+		/* Use the terminal's own default fg/bg (-1) so the UI follows
+		 * whatever color scheme the terminal is using. The named colors
+		 * below map to the terminal's ANSI palette, so they are themed too. */
+		use_default_colors();
+		init_pair(1, COLOR_CYAN, -1);
+		init_pair(2, COLOR_GREEN, -1);
+		init_pair(3, COLOR_YELLOW, -1);
+		init_pair(4, -1, -1);
+		init_pair(5, COLOR_MAGENTA, -1);
 	}
 }
 
