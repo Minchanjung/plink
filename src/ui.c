@@ -69,38 +69,51 @@ void drawHeader(int volume) {
 	wrefresh(win_header);
 }
 
-void drawDir(const MusicList *list, int selected, int scroll) {
+void drawDir(const MusicList *list, int selected, int scroll, const char *playingPath) {
 	werase(win_dir);
 	box(win_dir, 0, 0);
-	mvwprintw(win_dir, 0, 2, " Files ");
+	mvwprintw(win_dir, 0, 2, " Browse ");
 
 	int rows = getmaxy(win_dir) - 2;
 	int cols = getmaxx(win_dir) - 4;
 
 	if (list->count == 0) {
-		mvwprintw(win_dir, 1, 2, "(no mp3 files found)");
+		mvwprintw(win_dir, 1, 2, "(empty)");
 	}
 
 	for (int i = 0; i < rows && (scroll + i) < list->count; i++) {
 		int idx = scroll + i;
-		if (idx == selected) {
-			wattron(win_dir, A_REVERSE);
+		attr_t attrs = 0;
+		if (list->is_dir[idx]) {
+			attrs |= COLOR_PAIR(1) | A_BOLD;
+		} else if (playingPath && strcmp(list->paths[idx], playingPath) == 0) {
+			attrs |= COLOR_PAIR(2) | A_BOLD;
 		}
+		if (idx == selected) attrs |= A_REVERSE;
+
+		wattron(win_dir, attrs);
 		mvwprintw(win_dir, i + 1, 2, "%-*.*s", cols, cols, list->names[idx]);
-		if (idx == selected) {
-			wattroff(win_dir, A_REVERSE);
-		}
+		wattroff(win_dir, attrs);
 	}
 	wrefresh(win_dir);
 }
 
-void drawPlaylist(const char *dirPath, int shuffle) {
+void drawPlaylist(const char *browseDir, const char *playDir, int trackCount, int shuffle) {
 	werase(win_playlist);
 	box(win_playlist, 0, 0);
 	mvwprintw(win_playlist, 0, 2, " Info ");
 
-	mvwprintw(win_playlist, 1, 2, "Directory: %s", dirPath);
-	mvwprintw(win_playlist, 2, 2, "Shuffle: %s", shuffle ? "ON" : "OFF");
+	int cols = getmaxx(win_playlist) - 4;
+	mvwprintw(win_playlist, 1, 2, "%-.*s", cols, "Browsing:");
+	mvwprintw(win_playlist, 2, 4, "%-.*s", cols - 2, browseDir);
+	mvwprintw(win_playlist, 4, 2, "%-.*s", cols, "Playing from:");
+	if (playDir) {
+		mvwprintw(win_playlist, 5, 4, "%-.*s", cols - 2, playDir);
+		mvwprintw(win_playlist, 6, 4, "%d track%s", trackCount, trackCount == 1 ? "" : "s");
+	} else {
+		mvwprintw(win_playlist, 5, 4, "(no folder selected)");
+	}
+	mvwprintw(win_playlist, 8, 2, "Shuffle: %s", shuffle ? "ON" : "OFF");
 	wrefresh(win_playlist);
 }
 
@@ -137,8 +150,8 @@ int dirVisibleRows(void) {
 void drawControls(void) {
 	werase(win_controls);
 	mvwprintw(win_controls, 0, 1,
-	          "Up/Down: Select  Enter: Play  Space: Pause  n: Next  s: Shuffle");
+	          "Up/Down: Select  Enter: Open folder/Play  Backspace: Up  p: Play folder");
 	mvwprintw(win_controls, 1, 1,
-	          "+/-: Volume  q: Quit");
+	          "Space: Pause  n: Next  s: Shuffle  +/-: Volume  q: Quit");
 	wrefresh(win_controls);
 }
